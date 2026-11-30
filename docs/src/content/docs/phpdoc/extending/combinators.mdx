@@ -30,7 +30,7 @@ tries the next alternative.
 | `readLiteral($text)`                          | the exact text, `false` when it is not next |
 | `readRemainder()`                             | everything left                        |
 | `skipWhitespace()`, `isEof()`                 |                                        |
-| `fail($message)`                              | nothing: rejects the input             |
+| `fail($message)`                              | nothing: rejects the input with a reason |
 
 ## Built-in combinators
 
@@ -107,6 +107,7 @@ $parser->parse('/** @priority high */')[0];
 
 $parser->parse('/** @priority urgent */')[0];
 // InvalidTag: Malformed "@priority" tag, expected: <Priority>
+//     (Expected a priority level)
 ```
 
 <Aside type="tip">

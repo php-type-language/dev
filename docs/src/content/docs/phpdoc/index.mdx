@@ -67,7 +67,8 @@ $block = $parser->parse(<<<'PHPDOC'
 
 $broken = $block[1];        // InvalidTag
 echo $broken->reason->getMessage();
-// Malformed "@param" tag, expected: <Type> <Variable> [ <Description> ]
+// Malformed "@param" tag, expected: <Type> [ "&" ] [ "..." ] <Variable>
+//     [ <Description> ] (Expected a variable)
 ```
 
 ## Next
