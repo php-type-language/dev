@@ -76,7 +76,7 @@ final class DefinitionTest extends TestCase
         self::assertInstanceOf(InvalidTag::class, $tag);
         self::assertInstanceOf(MalformedTagException::class, $tag->reason);
         self::assertSame(
-            'Malformed "@link" tag, expected: ( <URL> | <URI> ) [ <Description> ]',
+            'Malformed "@link" tag, expected: ( <URL> | <URI> ) [ <Description> ] (Expected a URI)',
             $tag->reason->getMessage(),
         );
     }

@@ -44,17 +44,19 @@ class TypeCombinator implements CombinatorInterface
 
         $result = $this->typeParser->partial($source);
 
+        // The rejection is reported at the place the type parser stopped at.
+        $cursor->moveTo($start + $result->offset);
+
         if (!$result instanceof SuccessfulParsedResult) {
             $cursor->fail($result->message);
         }
-
-        $cursor->moveTo($start + $result->offset);
 
         // The tolerant offset covers the whitespace up to the next token: the
         // trailing whitespace is trimmed off the preserved type text.
         $consumed = \rtrim(\substr($source, 0, $result->offset));
 
         if ($consumed === '') {
+            $cursor->moveTo($start);
             $cursor->fail('Expected a type');
         }
 

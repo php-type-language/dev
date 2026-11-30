@@ -15,18 +15,25 @@ final class MalformedTagException extends InvalidTagException
      * @param string $grammar the expected grammar,
      *        e.g. `<URI> [ <description> ]`
      * @param int<0, max> $offset byte offset of the failure within $source
+     * @param string $reason what exactly does not fit at $offset, e.g.
+     *        `Expected a variable`
      */
     public static function becauseTagBodyIsMalformed(
         string $tag,
         string $grammar,
         string $source,
         int $offset = 0,
+        string $reason = '',
     ): self {
         $message = \sprintf(
             'Malformed "@%s" tag, expected: %s',
             \addcslashes($tag, '"'),
             $grammar,
         );
+
+        if ($reason !== '') {
+            $message .= \sprintf(' (%s)', $reason);
+        }
 
         return new self($source, $offset, $message);
     }

@@ -54,7 +54,7 @@ final class TagSpecificationParser
             $cursor->skipWhitespace();
 
             if (!$cursor->isEof()) {
-                throw new NoMatchException();
+                $cursor->fail('Unexpected trailing text');
             }
         } catch (InvalidCombinatorException $e) {
             throw InvalidCombinatorForDefinitionException::becauseInvalidRuleForDefinition(
@@ -67,7 +67,8 @@ final class TagSpecificationParser
                 tag: $name,
                 grammar: (string) $rule,
                 source: $suffix,
-                offset: $cursor->getFurthestOffset(),
+                offset: $cursor->getFailureOffset(),
+                reason: $cursor->getFailureReason(),
             );
         }
 

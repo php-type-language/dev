@@ -36,12 +36,17 @@ final class Cursor
     private readonly int $length;
 
     /**
-     * The furthest position ever reached, reported by
-     * {@see getFurthestOffset()} when a match fails.
+     * The furthest position a match was rejected at, reported by
+     * {@see getFailureOffset()} when the whole match fails.
      *
      * @var int<0, max>
      */
-    private int $furthest = 0;
+    private int $failurePosition = 0;
+
+    /**
+     * The message of the rejection at {@see $failurePosition}.
+     */
+    private string $failureReason = '';
 
     /**
      * The current position within the buffer.
@@ -85,18 +90,13 @@ final class Cursor
     }
 
     /**
-     * Rewinds the cursor to roll a speculative match back. Whatever it is set
-     * to, the furthest position reached is remembered for failure reporting.
+     * Rewinds the cursor to roll a speculative match back.
      *
      * @param int<0, max> $position
      */
     public function moveTo(int $position): void
     {
         $this->current = $position;
-
-        if ($position > $this->furthest) {
-            $this->furthest = $position;
-        }
     }
 
     /**
@@ -110,13 +110,23 @@ final class Cursor
     }
 
     /**
-     * The byte offset to report when a match fails.
+     * The byte offset of the furthest {@see fail()}, the one to report when
+     * the whole match fails.
      *
      * @return int<0, max>
      */
-    public function getFurthestOffset(): int
+    public function getFailureOffset(): int
     {
-        return $this->base + $this->furthest;
+        return $this->base + $this->failurePosition;
+    }
+
+    /**
+     * The message of the furthest {@see fail()}, an empty string when there
+     * is none.
+     */
+    public function getFailureReason(): string
+    {
+        return $this->failureReason;
     }
 
     public function isEof(): bool
@@ -307,10 +317,18 @@ final class Cursor
      * Rejects the input at the current position: the grammar rolls the cursor
      * back and tries the next alternative.
      *
+     * The furthest rejection is remembered: it is the one reported when no
+     * alternative fits. Of rejections at the same position the last one wins.
+     *
      * @throws NoMatchException in case of the input does not fit
      */
     public function fail(string $message = ''): never
     {
+        if ($this->current >= $this->failurePosition) {
+            $this->failurePosition = $this->current;
+            $this->failureReason = $message;
+        }
+
         throw new NoMatchException($message);
     }
 

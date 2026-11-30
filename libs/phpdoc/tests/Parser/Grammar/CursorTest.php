@@ -7,6 +7,7 @@ namespace TypeLang\PhpDoc\Tests\Parser\Grammar;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TypeLang\PhpDoc\Parser\Grammar\Cursor;
+use TypeLang\PhpDoc\Parser\Grammar\Exception\NoMatchException;
 use TypeLang\PhpDoc\Tests\TestCase;
 
 final class CursorTest extends TestCase
@@ -193,13 +194,50 @@ final class CursorTest extends TestCase
     }
 
     #[Test]
-    public function remembersTheFurthestOffset(): void
+    public function remembersTheFurthestFailure(): void
     {
         $cursor = new Cursor('example', base: 10);
-        $cursor->read(5);
-        $cursor->moveTo(2);
 
-        self::assertSame(12, $cursor->getOffset());
-        self::assertSame(15, $cursor->getFurthestOffset());
+        self::failAt($cursor, 5, 'deep');
+        self::failAt($cursor, 2, 'shallow');
+
+        self::assertSame(15, $cursor->getFailureOffset());
+        self::assertSame('deep', $cursor->getFailureReason());
+    }
+
+    #[Test]
+    public function lastFailureAtTheSamePositionWins(): void
+    {
+        $cursor = new Cursor('example');
+
+        self::failAt($cursor, 3, 'first');
+        self::failAt($cursor, 3, 'second');
+
+        self::assertSame(3, $cursor->getFailureOffset());
+        self::assertSame('second', $cursor->getFailureReason());
+    }
+
+    #[Test]
+    public function readingAheadIsNotAFailure(): void
+    {
+        $cursor = new Cursor('example');
+        $cursor->readRemainder();
+        $cursor->moveTo(0);
+
+        self::assertSame(0, $cursor->getFailureOffset());
+        self::assertSame('', $cursor->getFailureReason());
+    }
+
+    /**
+     * @param int<0, max> $position
+     */
+    private static function failAt(Cursor $cursor, int $position, string $message): void
+    {
+        $cursor->moveTo($position);
+
+        try {
+            $cursor->fail($message);
+        } catch (NoMatchException) {
+        }
     }
 }

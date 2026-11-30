@@ -94,6 +94,46 @@ final class TagSpecificationParserTest extends TagTestCase
         self::assertInstanceOf(MalformedTagException::class, $tag->reason);
     }
 
+    /**
+     * @return iterable<non-empty-string, array{non-empty-string, string, non-empty-string}>
+     */
+    public static function failureLocationDataProvider(): iterable
+    {
+        yield 'missing variable followed by a tail' => [
+            '@param int some long tail here',
+            'some long tail here',
+            '(Expected a variable)',
+        ];
+        yield 'missing variable at the end' => ['@param int', '', '(Expected a variable)'];
+        yield 'missing type followed by a tail' => [
+            '@return <int> some tail',
+            '<int> some tail',
+            '(Unexpected "<"',
+        ];
+        yield 'trailing words' => [
+            '@psalm-taint-sink html $x junk',
+            'junk',
+            '(Unexpected trailing text)',
+        ];
+    }
+
+    /**
+     * @param non-empty-string $definition
+     * @param string $rest the tag body from the reported offset
+     * @param non-empty-string $reason
+     */
+    #[Test]
+    #[DataProvider('failureLocationDataProvider')]
+    public function malformedTagPointsToTheFailure(string $definition, string $rest, string $reason): void
+    {
+        $tag = self::parseTag($definition);
+
+        self::assertInstanceOf(InvalidTag::class, $tag);
+        self::assertInstanceOf(MalformedTagException::class, $tag->reason);
+        self::assertSame($rest, \rtrim(\substr($tag->reason->source, $tag->reason->offset)));
+        self::assertStringContainsString($reason, $tag->reason->getMessage());
+    }
+
     #[Test]
     public function trailingWhitespaceIsNotATail(): void
     {
