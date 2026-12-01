@@ -25,15 +25,21 @@ final class MalformedTagException extends InvalidTagException
         int $offset = 0,
         string $reason = '',
     ): self {
-        $message = \sprintf(
-            'Malformed "@%s" tag, expected: %s',
-            \addcslashes($tag, '"'),
-            $grammar,
-        );
+        $message = \sprintf('Malformed "@%s" tag', \addcslashes($tag, '"'));
 
         if ($reason !== '') {
-            $message .= \sprintf(' (%s)', $reason);
+            $second = $reason[1] ?? '';
+
+            // A reason opening with an abbreviation ("URL is required") keeps
+            // its case.
+            if ($second === \strtolower($second)) {
+                $reason = \lcfirst($reason);
+            }
+
+            $message .= ': ' . $reason;
         }
+
+        $message .= '. The syntax is ' . $grammar;
 
         return new self($source, $offset, $message);
     }

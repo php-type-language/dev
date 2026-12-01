@@ -159,7 +159,7 @@
             ]
         },
         "grammar": [
-            "\"@codingStandards\" <Name> [ <Description> ]"
+            "\"@codingStandards\" <IssueName> [ <Description> ]"
         ],
         "examples": [
             {
@@ -957,7 +957,7 @@
         "tag": "noinspection",
         "class": "TypeLang\\PhpDoc\\DocBlock\\Tag\\NoinspectionTag\\NoinspectionTag",
         "alias": null,
-        "summary": "The `@noinspection` tag suppresses the named IDE inspection for the\nelement that follows it.",
+        "summary": "The `@noinspection` tag suppresses the listed IDE inspections for the\nelement that follows it.",
         "since": null,
         "deprecated": null,
         "registrations": {
@@ -966,12 +966,16 @@
             ]
         },
         "grammar": [
-            "\"@noinspection\" <Name> [ <Description> ]"
+            "\"@noinspection\" <IssueName> [ \",\" <IssueName> ... ] [ <Description> ]"
         ],
         "examples": [
             {
                 "title": "Silencing one IDE inspection for a statement.",
                 "code": "/** @noinspection PhpUnusedLocalVariableInspection */\n$unused = compute();"
+            },
+            {
+                "title": "Silencing several IDE inspections at once.",
+                "code": "/** @noinspection PhpUnhandledExceptionInspection, PhpDocMissingThrowsInspection */\n$client->send($request);"
             }
         ],
         "canonicalExamples": null
@@ -2265,7 +2269,7 @@
             ]
         },
         "grammar": [
-            "\"@phpcsSuppress\" <Name> [ <Description> ]"
+            "\"@phpcsSuppress\" <IssueName> [ <Description> ]"
         ],
         "examples": [
             {

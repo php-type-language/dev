@@ -60,6 +60,16 @@ class TypeCombinator implements CombinatorInterface
             $cursor->fail('Expected a type');
         }
 
+        $cursor->moveTo($start + \strlen($consumed));
+
+        // Punctuation glued to a type (`int, desc`, `void.`) makes it broken,
+        // the `...` of a variadic parameter (`int...$x`) is not punctuation.
+        if ($cursor->isBeforePunctuation() && $cursor->peek(3) !== '...') {
+            $cursor->fail('Expected a whitespace before ' . $cursor->quoteNextWord());
+        }
+
+        $cursor->moveTo($start + $result->offset);
+
         return new TypeReference($result->type, $consumed);
     }
 }

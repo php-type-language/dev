@@ -92,6 +92,31 @@ final class CursorTest extends TestCase
     /**
      * @return iterable<non-empty-string, array{string, string, string}>
      */
+    public static function wordPunctuationDataProvider(): iterable
+    {
+        yield 'comma' => ['2.0, use', '2.0', ', use'];
+        yield 'colon' => ['1.0: added', '1.0', ': added'];
+        yield 'semicolon' => ['x; y', 'x', '; y'];
+        yield 'dot' => ['x.', 'x', '.'];
+        yield 'run of punctuation' => ['x.,;: y', 'x', '.,;: y'];
+        yield 'inner punctuation' => ['a.b,c', 'a.b,c', ''];
+        yield 'punctuation only' => [', y', '', ', y'];
+    }
+
+    #[Test]
+    #[DataProvider('wordPunctuationDataProvider')]
+    public function leavesTrailingPunctuationOfAWordUnread(string $input, string $word, string $rest): void
+    {
+        $cursor = new Cursor($input);
+
+        self::assertSame($word, $cursor->readWord());
+        self::assertSame($rest, $cursor->peek(\PHP_INT_MAX));
+        self::assertSame($rest !== '' && $rest[0] !== ' ', $cursor->isBeforePunctuation());
+    }
+
+    /**
+     * @return iterable<non-empty-string, array{string, string, string}>
+     */
     public static function multibyteWordDataProvider(): iterable
     {
         yield 'guillemets' => ['«quoted» rest', '«quoted»', ' rest'];
@@ -190,6 +215,67 @@ final class CursorTest extends TestCase
         $cursor = new Cursor('ab');
 
         self::assertFalse($cursor->readLiteral('abc'));
+        self::assertSame(0, $cursor->getPosition());
+    }
+
+    /**
+     * @return iterable<non-empty-string, array{string, int<0, max>, bool}>
+     */
+    public static function afterWhitespaceDataProvider(): iterable
+    {
+        yield 'start of the buffer' => ['a', 0, false];
+        yield 'after a letter' => ['ab', 1, false];
+        yield 'after a space' => ['a b', 2, true];
+        yield 'after a tab' => ["a\tb", 2, true];
+        yield 'after a newline' => ["a\nb", 2, true];
+        yield 'after a carriage return' => ["a\rb", 2, true];
+        yield 'after a vertical tab' => ["a\vb", 2, true];
+        yield 'after a form feed' => ["a\fb", 2, true];
+        yield 'after a nul' => ["a\0b", 2, true];
+        yield 'after a nbsp' => ["a\u{A0}b", 3, true];
+        yield 'after a bom' => ["a\u{FEFF}b", 4, true];
+        yield 'after a multibyte letter' => ["\u{44F}b", 2, false];
+    }
+
+    /**
+     * @param int<0, max> $position
+     */
+    #[Test]
+    #[DataProvider('afterWhitespaceDataProvider')]
+    public function detectsWhitespaceBeforeThePosition(string $buffer, int $position, bool $expected): void
+    {
+        $cursor = new Cursor($buffer);
+        $cursor->moveTo($position);
+
+        self::assertSame($expected, $cursor->isAfterWhitespace());
+    }
+
+    /**
+     * @return iterable<non-empty-string, array{string, non-empty-string}>
+     */
+    public static function quoteNextWordDataProvider(): iterable
+    {
+        yield 'word before whitespace' => ['<User tail', '"<User"'];
+        yield 'nothing left' => ['', '""'];
+        yield 'quote is escaped' => ['a"b', '"a\"b"'];
+        yield 'long word is shortened' => [\str_repeat('a', 41), '"' . \str_repeat('a', 40) . '..."'];
+        yield 'word of the limit is kept' => [\str_repeat('a', 40), '"' . \str_repeat('a', 40) . '"'];
+        yield 'multibyte word is shortened by characters' => [
+            \str_repeat("\u{44F}", 41),
+            '"' . \str_repeat("\u{44F}", 40) . '..."',
+        ];
+    }
+
+    /**
+     * @param non-empty-string $expected
+     */
+    #[Test]
+    #[DataProvider('quoteNextWordDataProvider')]
+    public function quotesTheNextWordWithoutConsumingIt(string $buffer, string $expected): void
+    {
+        $cursor = new Cursor($buffer);
+
+        self::assertSame($expected, $cursor->quoteNextWord());
         self::assertSame(0, $cursor->getPosition());
     }
 

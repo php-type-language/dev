@@ -31,6 +31,17 @@ final class Cursor
     private const SEQUENCES_WHITESPACE = ["\u{A0}", "\u{FEFF}"];
 
     /**
+     * The punctuation of a sentence that may follow a word directly:
+     * `$a: the value`, `2.0, use bar()`.
+     */
+    private const CHARS_PUNCTUATION = ',;:.';
+
+    /**
+     * The number of characters of a word quoted by {@see quoteNextWord()}.
+     */
+    private const QUOTED_WORD_LENGTH = 40;
+
+    /**
      * @var int<0, max>
      */
     private readonly int $length;
@@ -129,6 +140,33 @@ final class Cursor
         return $this->failureReason;
     }
 
+    /**
+     * Whether the byte before the current position ends a whitespace
+     * character, {@see false} at the start of the buffer.
+     */
+    public function isAfterWhitespace(): bool
+    {
+        if ($this->current === 0) {
+            return false;
+        }
+
+        if (\strpos(self::CHARS_WHITESPACE, $this->buffer[$this->current - 1]) !== false) {
+            return true;
+        }
+
+        foreach (self::SEQUENCES_WHITESPACE as $sequence) {
+            $length = \strlen($sequence);
+
+            if ($this->current >= $length
+                && \substr_compare($this->buffer, $sequence, $this->current - $length, $length) === 0
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function isEof(): bool
     {
         return $this->current >= $this->length;
@@ -174,12 +212,51 @@ final class Cursor
     }
 
     /**
-     * Consumes and returns the next whitespace-delimited word, or an empty
-     * string when none is left.
+     * Consumes and returns the next whitespace-delimited word without the
+     * trailing punctuation (`,`, `;`, `:`, `.`), or an empty string when
+     * none is left. The punctuation stays unread.
      */
     public function readWord(): string
     {
-        return $this->readRun(self::CHARS_WHITESPACE, isStopSet: true);
+        $start = $this->current;
+        $word = \rtrim($this->readRun(self::CHARS_WHITESPACE, isStopSet: true), self::CHARS_PUNCTUATION);
+        $this->current = $start + \strlen($word);
+
+        return $word;
+    }
+
+    /**
+     * Whether the current byte is punctuation that may follow a word
+     * directly (`,`, `;`, `:`, `.`).
+     */
+    public function isBeforePunctuation(): bool
+    {
+        return !$this->isEof() && \strpos(self::CHARS_PUNCTUATION, $this->buffer[$this->current]) !== false;
+    }
+
+    /**
+     * Returns the next whitespace-delimited word in double quotes for
+     * a failure message, without consuming it. A word longer than
+     * {@see self::QUOTED_WORD_LENGTH} characters is shortened with `...`.
+     *
+     * @return non-empty-string
+     */
+    public function quoteNextWord(): string
+    {
+        $start = $this->current;
+        $word = $this->readRun(self::CHARS_WHITESPACE, isStopSet: true);
+        $this->current = $start;
+
+        $pattern = \sprintf('/^.{%d}(?=.)/su', self::QUOTED_WORD_LENGTH);
+
+        if (\preg_match($pattern, $word, $match) === 1) {
+            $word = $match[0] . '...';
+        } elseif (\strlen($word) > self::QUOTED_WORD_LENGTH * 4) {
+            // A word that is not valid UTF-8 is shortened by bytes.
+            $word = \substr($word, 0, self::QUOTED_WORD_LENGTH) . '...';
+        }
+
+        return '"' . \addcslashes($word, '"') . '"';
     }
 
     /**

@@ -25,7 +25,7 @@ tries the next alternative.
 |-----------------------------------------------|----------------------------------------|
 | `peek($length)`, `read($length)`              | a number of bytes, without or with moving |
 | `readWhile($chars)`, `readUntil($chars)`      | a run of, or up to, the characters     |
-| `readWord()`                                  | up to the next whitespace              |
+| `readWord()`                                  | up to the next whitespace, without trailing `,;:.` |
 | `readPhpIdentifier()`, `readPhpQualifiedName()` | a name, without or with `\`          |
 | `readLiteral($text)`                          | the exact text, `false` when it is not next |
 | `readRemainder()`                             | everything left                        |
@@ -106,8 +106,8 @@ $parser->parse('/** @priority high */')[0];
 // PriorityTag { priority: Priority::High }
 
 $parser->parse('/** @priority urgent */')[0];
-// InvalidTag: Malformed "@priority" tag, expected: <Priority>
-//     (Expected a priority level)
+// InvalidTag: Malformed "@priority" tag: expected a priority level.
+//     The syntax is <Priority>
 ```
 
 <Aside type="tip">
