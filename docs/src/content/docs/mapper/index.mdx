@@ -14,6 +14,36 @@ A mapper converts data by a [type](/language/) in both directions:
 - **Normalization** — PHP values back into plain data (scalars, arrays) ready
   for `json_encode()`.
 
+## Why
+
+The mapper validates input data against PHP types and PHPStan/Psalm
+annotations, including `list<int>`, `positive-int`, `int<1, 10>` and
+`array{id: int}`. Missing fields and invalid values produce errors that
+include a path, such as `$.stops[1].name`.
+
+Depending on the workload, benchmarks show speedups of 1.3× to over 30×
+compared with Valinor, JMS Serializer and Symfony Serializer. It requires
+no code generation.
+
+[Error messages](/mapper/errors/) don't expose application class names,
+and fields marked as
+[sensitive](/mapper/metadata/errors/#sensitive-values) are redacted.
+[Coercion](/mapper/coercion/) is conservative: for example, `'abc'` is
+never coerced to `0`.
+
+The mapper works with native PHP types and docblocks, without a separate
+configuration layer. It supports
+[property hooks](/mapper/metadata/access/#hooks), separate
+[read and write types](/mapper/metadata/types/#read-and-write-types) and
+[field aliases](/mapper/metadata/naming/#field-aliases).
+
+Integrations are available for [Symfony](/mapper/integrations/symfony/),
+[Laravel](/mapper/integrations/laravel/) (including Debugbar and Telescope)
+and [PHPStan](/mapper/integrations/phpstan/).
+
+See the [comparison](/mapper/comparison/) for benchmark details and a
+feature-by-feature breakdown.
+
 ## Installation
 
 ```bash
