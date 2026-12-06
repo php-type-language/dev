@@ -354,7 +354,7 @@ App\User:
 </Tabs>
 
 ```php
-$mapper->denormalize(['password' => 42], User::class);
+$mapper->denormalize(['password' => true], User::class);
 // throws InvalidValueException:
 // $.password: Value must be of type string, but *redacted* given
 ```
