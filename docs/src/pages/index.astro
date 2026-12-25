@@ -17,9 +17,9 @@ const countOk = (cases: typeof constructs, tool: 'phpstan' | 'psalm' | 'mago' | 
     cases.filter((c) => c.verdicts[tool].verdict === 'ok').length;
 type Ruler = { tool: 'phpstan' | 'psalm' | 'mago' | 'typelang'; label: string; version: string };
 const others: Ruler[] = [
-    { tool: 'phpstan', label: 'PHPStan', version: 'phpstan/phpstan 2.3' },
-    { tool: 'psalm', label: 'Psalm', version: 'vimeo/psalm 7.23' },
-    { tool: 'mago', label: 'Mago', version: 'carthage-software/mago 1.61' },
+    { tool: 'phpstan', label: 'PHPStan', version: 'phpstan/phpstan 2.4' },
+    { tool: 'psalm', label: 'Psalm', version: 'vimeo/psalm 7.52' },
+    { tool: 'mago', label: 'Mago', version: 'carthage-software/mago 1.69' },
 ];
 // TypeLang first (the accented ruler), the other tools by their count.
 const rulers: Ruler[] = [
@@ -252,8 +252,8 @@ const parts = [
     <p class="num">§ 04</p>
     <h2>Coverage.</h2>
     <p class="sub">
-      {constructs.length} syntactic constructs, the basic ones and those on which PHPStan, Psalm, Mago and TypeLang disagree, each written as <code>@return</code> and read by the tool's own docblock reader.
-      A construct counts when the whole text becomes the type it was written as, with nothing left for the description and nothing lost on the way to the type the tool works with.
+      {constructs.length} syntactic constructs, the basic ones and those on which PHPStan, Psalm, Mago and TypeLang disagree, each written as <code>@return</code> and read by the tool's own docblock parser.
+      A construct counts when the whole text becomes the type it was written as, with nothing left for the description. Only the parsers are compared, not the type systems behind them.
     </p>
   </div>
   <div class="rulers" id="rulers" style={`--max: ${constructs.length}`}>

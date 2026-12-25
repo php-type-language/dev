@@ -12,31 +12,44 @@ Every construct below is written into a docblock as `@return <type>` and read
 by each tool the way it reads a docblock. The table lists the basic constructs
 all of them read the same way and those on which they differ.
 
-Only the syntax is compared, the type system is not. Each tool is read twice:
-by its parser and then by the code that turns the parsed type into the type the
-tool works with. A rejection of that second step counts only when the type is
-valid as written: `int<10, 0>` or `class-string<int>` may be refused, and
-whether the named type exists is not checked.
+Only the parser and the tree it builds are compared. What a tool does with the
+tree afterwards does not count: `✓` says that the syntax is read, not that the
+type is supported. Whether the named type exists, takes these arguments or
+keeps its precision is not checked.
 
-| Sign | Constructs                                 | Malformed input                     |
-|------|--------------------------------------------|-------------------------------------|
-| ✓    | read as written                            | rejected                            |
-| ✗    | not supported                              | accepted                            |
-| !    | read, but the type comes out damaged       | accepted after dropping or damaging a part |
+| Sign | Constructs                                         | Malformed input |
+|------|----------------------------------------------------|-----------------|
+| ✓    | read as written                                    | rejected        |
+| ✗    | not read, or read wrongly                          | accepted        |
+| !    | read only with parentheses, or read inconsistently | not used        |
 
-A damaged type has lost a part, a precision or a value, was merged with
-another one or grouped in another order. A result in another form is the same
-type: Psalm returns `A&B` for `A&?B`, since an object of `A` is never `null`,
-and that is `✓`. Every other mark has a note that names its kind:
+`✗` means that the parser reports an error, leaves a part of the type for the
+description or builds a wrong tree, such as `?(A&B)` for `?A&B`. `!` means that
+the parser needs explicit parentheses where the others need none, such as
+`(A&B)|C` for `A&B|C`, or that it reads a construct against its own rules.
+
+The parser of Psalm cannot be separated from the analyzer: it reports some
+syntax errors only while the tree is turned into a type, `Invalid type '1__000'`
+for one. Such an error counts as an answer of the parser. An error about the
+meaning does not, such as an unknown name or a type that takes no arguments:
+the syntax has been accepted by then.
+
+Every mark but `✓` has a note that names its kind, and so has a `✓` with an
+unexpected reading or with a difference after the parser worth knowing:
 
 - **Bug**: the tool reads the type wrongly, confirmed by an issue, by its
   documentation or by its own reading of a neighbouring form.
-- **By design**: the tool rejects or reshapes the type on purpose, as an issue,
-  its documentation or a dedicated error says.
+- **Bug by design**: the documentation of the tool describes the reading, but it
+  breaks the precedence of operators: a prefix one must bind tighter than a
+  binary one.
+- **Historical bug**: the reading differs from most languages, but the parsers of
+  PHPDoc share it for historical reasons. It counts as read, `✓`.
+- **Needs parentheses**: the type combines several operators, and the tool is
+  strict and reads it only with explicit parentheses.
+- **By design**: the tool rejects the type on purpose, in the parser or after
+  it, as an issue, its documentation or a dedicated error says.
 - **Not implemented**: the tool has no such syntax yet, and nothing says it is
   refused.
-- **Differs**: the tools group the operators differently and none of them
-  documents its choice.
 - **Accepted**: the tool reads malformed input as written, because a rule of
   its lexer allows it.
 
@@ -50,21 +63,22 @@ language each parser reads.
 
 ## Methodology
 
-| Tool     | Version                          | Parser                                    | Type                         |
-|----------|----------------------------------|-------------------------------------------|------------------------------|
-| PHPStan  | `phpstan/phpstan` 2.3.7          | `PhpDocParser::parse()` of the bundled `phpstan/phpdoc-parser` 2.4.1 | `TypeNodeResolver::resolve()` |
-| Psalm    | `vimeo/psalm` 7.23.0             | `DocblockParser::parse()`, `splitDocLine()`, `sanitizeDocblockType()`, `TypeTokenizer`, `ParseTreeCreator` | `Type::parseString()` |
-| Mago     | `carthage-software/mago` 1.61.0  | `PHPDocParser` of `mago-phpdoc-syntax`    | the scanner of `mago-codex`  |
-| TypeLang | `type-lang/phpdoc` 2.0           | `new DocBlockParser()`, every feature of the parser enabled | none, TypeLang stops at the parser |
+| Tool     | Version                          | Parser                                    |
+|----------|----------------------------------|-------------------------------------------|
+| PHPStan  | `phpstan/phpstan` 2.4.1          | `PhpDocParser::parse()` of `phpstan/phpdoc-parser` 2.6.1 |
+| Psalm    | `vimeo/psalm` 7.52.0             | `DocblockParser::parse()`, `splitDocLine()`, `sanitizeDocblockType()`, `TypeTokenizer`, `ParseTreeCreator`, the syntax errors of `Type::parseString()` |
+| Mago     | `carthage-software/mago` 1.69.1  | `PHPDocParser` of `mago-phpdoc-syntax`    |
+| TypeLang | `type-lang/phpdoc` 2.0.0         | `new DocBlockParser()`, every feature of the parser enabled |
 
 A type is read as written when the whole text becomes the type and nothing is
 left for the description. A line break of a type continues the docblock with
 ` * `. The tools run with their default settings. Every tool is given the
 templates `T U V K K2 L` and the parameters `$a $b`, otherwise Psalm cannot
-read `T[K]` and conditional types at all: it accepts only a template as an
-offset and as the subject of a condition. Error messages, offsets and the
-error-tolerant mode have no counterpart in the other tools and are not
-compared.
+read conditional types at all: it accepts only a template or a type depending
+on one as the subject of a condition. PHPStan 2.4.1 bundles `phpdoc-parser`
+2.6.0, both versions read every row of this page the same way. Error messages,
+offsets and the error-tolerant mode have no counterpart in the other tools and
+are not compared.
 
 <Aside>
 A block comment `/* */` cannot be written inside a docblock, its `*/` closes
@@ -79,7 +93,10 @@ Class names, pseudo types and `$this`.
 
 ## Literals
 
-Boolean, null, integer, float and string literals.
+Boolean, null, integer, float and string literals. An integer out of the 64-bit
+range is read as written when the tree still holds its exact digits, and the
+parsers of all four tools keep them. In TypeLang they are in
+`IntLiteralNode::$decimal`.
 
 <ComparisonTable section="literals" />
 
@@ -97,7 +114,9 @@ List `T[]` and offset access `T[K]`.
 
 ## Logical types
 
-Union `|`, intersection `&` and nullable `?`, and how they bind next to each other.
+Union `|`, intersection `&` and nullable `?`, and how they bind next to each
+other. A prefix operator must bind tighter than a binary one, so `?` applies to
+the nearest type only: `?A&B` is `(?A)&B` and `?A&B|C` is `((?A)&B)|C`.
 
 <ComparisonTable section="logical-types" />
 
@@ -116,6 +135,11 @@ Template parameters of a callable: `callable<T of X = Y>(T): T`.
 ## Callable
 
 Parameters, return types and modifiers of `callable(...)` and `Closure(...)`.
+In most languages a return type takes everything to the right: `() => A | B` of
+TypeScript is `() => (A | B)`. In PHPDoc it ends early, `callable(): T|U` is
+`(callable(): T)|U` in all four tools, TypeLang included. PHPStan, Mago and
+TypeLang end it at `&` as well, Psalm does not. Write a compound return type in
+parentheses: `callable(): (T|U)`.
 
 <ComparisonTable section="callable" />
 
@@ -133,9 +157,10 @@ The `T is U ? A : B` family.
 
 ## Special names
 
-Names that carry meaning in PHPStan, Psalm and Mago. Their parsers read them as
-ordinary `Name<arguments>`, the meaning is given by the type of each tool.
-TypeLang has no such step and leaves the meaning to the next layer.
+Names that carry meaning in PHPStan, Psalm and Mago. PHPStan and Psalm parse
+them as ordinary `Name<arguments>` and give the meaning later, Mago has a
+separate syntax for some of them, such as `key-of`.
+Only the syntax is compared here, not the meaning.
 
 <ComparisonTable section="special-names" />
 

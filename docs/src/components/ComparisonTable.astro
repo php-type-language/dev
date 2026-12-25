@@ -24,13 +24,13 @@ const SIGNS = { ok: '✓', fail: '✗', lossy: '!' } as const;
 const TITLES = {
     read: {
         ok: 'read as written',
-        fail: 'not supported by the parser',
-        lossy: 'parsed, but read as a damaged type',
+        fail: 'not read, or read wrongly',
+        lossy: 'read only with explicit parentheses, or inconsistently',
     },
     malformed: {
         ok: 'rejected',
         fail: 'accepted',
-        lossy: 'accepted after dropping or damaging a part',
+        lossy: 'not used',
     },
 } as const;
 
